@@ -1,0 +1,30 @@
+{
+  "name": "rsvp-reader",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"require('fs').cpSync('node_modules/pdfjs-dist/cmaps','public/cmaps',{recursive:true})\" && vite",
+    "build": "node -e \"require('fs').cpSync('node_modules/pdfjs-dist/cmaps','public/cmaps',{recursive:true})\" && tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.1",
+    "@netlify/functions": "^6.0.0",
+    "@types/pdf-parse": "^1.1.5",
+    "budoux": "^0.6.4",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.8.0",
+    "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "^4.9.155",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
