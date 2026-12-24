@@ -1,10 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { RSVPDisplay } from './components/RSVPDisplay'
 import { Controls } from './components/Controls'
 import { TextInput } from './components/TextInput'
 import { Settings } from './components/Settings'
 import { useRSVP } from './hooks/useRSVP'
-import { splitJapaneseText } from './utils/textSplitter'
+import { splitJapaneseText, estimateReadingTime } from './utils/textSplitter'
 import './App.css'
 
 interface ReadingSession {
@@ -19,6 +19,29 @@ interface ReadingSession {
 }
 
 const HISTORY_KEY = 'rsvp-history'
+const SETTINGS_KEY = 'rsvp-settings'
+
+interface SavedSettings {
+  wpm: number
+  fontSize: number
+  maxChunkLength: number
+  theme: 'dark' | 'light'
+  showContext: boolean
+}
+
+function loadSettings(): Partial<SavedSettings> {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') } catch { return {} }
+}
+
+// 同じタイトルの別テキストが履歴で上書きし合わないよう、本文からIDを作る
+function sessionId(title: string, rawText: string): string {
+  let hash = 0
+  const sample = rawText.slice(0, 4000)
+  for (let i = 0; i < sample.length; i++) {
+    hash = ((hash << 5) - hash + sample.charCodeAt(i)) | 0
+  }
+  return `${title}|${rawText.length}|${hash}`
+}
 const MAX_HISTORY = 20
 const MAX_RAW_TEXT = 300_000
 
@@ -41,13 +64,14 @@ function formatTime(iso: string): string {
 }
 
 export default function App() {
-  const rsvp = useRSVP()
+  const [saved] = useState(loadSettings)
+  const rsvp = useRSVP(saved.wpm ?? 300)
   const [title, setTitle] = useState<string>('')
   const [rawText, setRawText] = useState<string>('')
-  const [fontSize, setFontSize] = useState(48)
-  const [maxChunkLength, setMaxChunkLength] = useState(5)
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
-  const [showContext, setShowContext] = useState(true)
+  const [fontSize, setFontSize] = useState(saved.fontSize ?? 48)
+  const [maxChunkLength, setMaxChunkLength] = useState(saved.maxChunkLength ?? 5)
+  const [theme, setTheme] = useState<'dark' | 'light'>(saved.theme ?? 'light')
+  const [showContext, setShowContext] = useState(saved.showContext ?? true)
   const [showSettings, setShowSettings] = useState(false)
   const [view, setView] = useState<'reader' | 'input'>('input')
   const [sessions, setSessions] = useState<ReadingSession[]>(loadSessions)
@@ -60,6 +84,14 @@ export default function App() {
   titleRef.current = title
   rawTextRef.current = rawText
   maxChunkLengthRef.current = maxChunkLength
+
+  // 設定を保存して次回起動時に復元する
+  useEffect(() => {
+    const settings: SavedSettings = {
+      wpm: rsvp.wpm, fontSize, maxChunkLength, theme, showContext,
+    }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) } catch {}
+  }, [rsvp.wpm, fontSize, maxChunkLength, theme, showContext])
 
   // Seek after chunks are updated (for history resume)
   useEffect(() => {
@@ -77,10 +109,11 @@ export default function App() {
     if (!chunks.length || idx <= 0) return
 
     const t = titleRef.current || '無題'
+    const id = sessionId(t, rawTextRef.current)
     if (idx >= chunks.length - 1) {
       // Finished reading — remove from history
       setSessions(prev => {
-        const updated = prev.filter(s => s.id !== t)
+        const updated = prev.filter(s => s.id !== id)
         saveSessions(updated)
         return updated
       })
@@ -88,7 +121,7 @@ export default function App() {
     }
 
     const session: ReadingSession = {
-      id: t,
+      id,
       title: t,
       rawText: rawTextRef.current.slice(0, MAX_RAW_TEXT),
       chunks,
@@ -98,7 +131,7 @@ export default function App() {
       savedAt: new Date().toISOString(),
     }
     setSessions(prev => {
-      const filtered = prev.filter(s => s.id !== t)
+      const filtered = prev.filter(s => s.id !== id)
       const updated = [session, ...filtered].slice(0, MAX_HISTORY)
       saveSessions(updated)
       return updated
@@ -147,11 +180,22 @@ export default function App() {
     setMaxChunkLength(val)
     maxChunkLengthRef.current = val
     if (rawText) {
+      // 分割し直しても読んでいた位置（割合）を保つ
+      const ratio = rsvp.chunks.length > 0
+        ? rsvp.currentIndex / rsvp.chunks.length
+        : 0
       const newChunks = splitJapaneseText(rawText, { maxChunkLength: val })
       rsvp.setChunks(newChunks)
+      if (ratio > 0 && newChunks.length > 0) {
+        pendingSeekRef.current = Math.floor(ratio * newChunks.length)
+      }
     }
   }, [rawText, rsvp])
 
+  const remainingMs = useMemo(
+    () => estimateReadingTime(rsvp.chunks.slice(rsvp.currentIndex), rsvp.wpm),
+    [rsvp.chunks, rsvp.currentIndex, rsvp.wpm],
+  )
   const currentChunk = rsvp.chunks[rsvp.currentIndex] || ''
   const prevChunk = rsvp.chunks[rsvp.currentIndex - 1]
   const nextChunk = rsvp.chunks[rsvp.currentIndex + 1]
@@ -160,7 +204,7 @@ export default function App() {
     <div className={`app ${theme}`}>
       <header className="app-header">
         <div className="header-left">
-          <span className="app-logo">⚡</span>
+          <span className="app-logo">速</span>
           <h1 className="app-title">RSVP 速読</h1>
         </div>
         <div className="header-right">
@@ -252,7 +296,7 @@ export default function App() {
                 fontSize={fontSize}
                 onTap={rsvp.toggle}
                 onSwipeLeft={rsvp.next}
-                onSwipeRight={rsvp.prev}
+                onSwipeRight={rsvp.rewind}
               />
               <Controls
                 isPlaying={rsvp.isPlaying}
@@ -263,6 +307,8 @@ export default function App() {
                 onRestart={rsvp.restart}
                 onPrev={rsvp.prev}
                 onNext={rsvp.next}
+                onRewind={rsvp.rewind}
+                remainingMs={remainingMs}
                 onSeek={rsvp.seekTo}
                 onWpmChange={rsvp.setWpm}
                 disabled={rsvp.chunks.length === 0}

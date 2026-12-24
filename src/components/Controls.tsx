@@ -9,6 +9,8 @@ interface ControlsProps {
   onRestart: () => void
   onPrev: () => void
   onNext: () => void
+  onRewind: () => void
+  remainingMs: number
   onSeek: (index: number) => void
   onWpmChange: (wpm: number) => void
   disabled?: boolean
@@ -30,6 +32,8 @@ export function Controls({
   onRestart,
   onPrev,
   onNext,
+  onRewind,
+  remainingMs,
   onSeek,
   onWpmChange,
   disabled = false,
@@ -44,7 +48,15 @@ export function Controls({
           break
         case 'ArrowLeft':
           e.preventDefault()
-          if (!disabled) onPrev()
+          if (!disabled) (e.shiftKey ? onRewind : onPrev)()
+          break
+        case 'ArrowUp':
+          e.preventDefault()
+          onWpmChange(Math.min(1200, wpm + 20))
+          break
+        case 'ArrowDown':
+          e.preventDefault()
+          onWpmChange(Math.max(60, wpm - 20))
           break
         case 'ArrowRight':
           e.preventDefault()
@@ -58,11 +70,11 @@ export function Controls({
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [disabled, onToggle, onPrev, onNext, onRestart])
+  }, [disabled, onToggle, onPrev, onNext, onRestart, onRewind, onWpmChange, wpm])
 
   const progress = totalChunks > 0 ? (currentIndex / (totalChunks - 1)) * 100 : 0
-  const remaining = totalChunks > 0 ? totalChunks - currentIndex : 0
-  const secRemaining = Math.ceil((remaining / (wpm / 3)) * 60)
+  // 句読点の間まで含めた実時間の見積もり（App側で計算）
+  const secRemaining = Math.ceil(remainingMs / 1000)
   const minStr = Math.floor(secRemaining / 60).toString().padStart(2, '0')
   const secStr = (secRemaining % 60).toString().padStart(2, '0')
 
@@ -110,6 +122,13 @@ export function Controls({
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="1 4 1 10 7 10" />
             <path d="M3.51 15a9 9 0 1 0 .49-4.5" />
+          </svg>
+        </button>
+
+        <button className="ctrl-btn" onClick={onRewind} disabled={disabled} title="少し戻る（前の文の頭へ）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polygon points="11 19 2 12 11 5 11 19" />
+            <polygon points="22 19 13 12 22 5 22 19" />
           </svg>
         </button>
 

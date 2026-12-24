@@ -71,7 +71,7 @@ export function RSVPDisplay({
       {showHint && onTap && (
         <div className="gesture-hint">
           <span>タップで再生</span>
-          <span>← スワイプ →</span>
+          <span>→ スワイプで少し戻る</span>
         </div>
       )}
     </div>

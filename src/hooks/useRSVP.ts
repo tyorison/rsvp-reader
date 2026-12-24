@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { chunkIntervalMs } from '../utils/textSplitter'
 
 export interface RSVPState {
   chunks: string[]
@@ -14,33 +15,37 @@ export interface RSVPControls {
   restart: () => void
   next: () => void
   prev: () => void
+  rewind: () => void
   seekTo: (index: number) => void
   setWpm: (wpm: number) => void
   setChunks: (chunks: string[]) => void
 }
 
 const DEFAULT_WPM = 300
-const AVG_CHARS_PER_WORD = 3
+// 再生開始直後はゆっくり入って目を慣らす（60%→100%を約1.5秒で）
+const RAMP_MS = 1500
+const RAMP_START_FACTOR = 0.6
+// 「少し戻る」で文頭が見つからない場合に戻る文節数
+const REWIND_FALLBACK = 10
+const REWIND_MAX_SEARCH = 40
 
-function calcInterval(wpm: number, chunkLen: number): number {
-  const words = Math.max(chunkLen, 1) / AVG_CHARS_PER_WORD
-  return (words / wpm) * 60 * 1000
-}
-
-export function useRSVP(): RSVPState & RSVPControls {
+export function useRSVP(initialWpm: number = DEFAULT_WPM): RSVPState & RSVPControls {
   const [chunks, setChunks] = useState<string[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [wpm, setWpmState] = useState(DEFAULT_WPM)
+  const [wpm, setWpmState] = useState(initialWpm)
 
   const chunksRef = useRef(chunks)
   const indexRef = useRef(currentIndex)
   const wpmRef = useRef(wpm)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const playingRef = useRef(false)
+  const playStartedAtRef = useRef(0)
 
   chunksRef.current = chunks
   indexRef.current = currentIndex
   wpmRef.current = wpm
+  playingRef.current = isPlaying
 
   const scheduleNext = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -54,7 +59,12 @@ export function useRSVP(): RSVPState & RSVPControls {
     }
 
     const chunk = allChunks[idx]
-    const delay = calcInterval(wpmRef.current, chunk.trim().length)
+    // 句読点の間を含む基本間隔に、開始直後のランプを掛ける
+    const elapsed = Date.now() - playStartedAtRef.current
+    const ramp = elapsed >= RAMP_MS
+      ? 1
+      : RAMP_START_FACTOR + (1 - RAMP_START_FACTOR) * (elapsed / RAMP_MS)
+    const delay = chunkIntervalMs(chunk, wpmRef.current) / ramp
 
     timerRef.current = setTimeout(() => {
       setCurrentIndex(prev => {
@@ -68,6 +78,7 @@ export function useRSVP(): RSVPState & RSVPControls {
 
   useEffect(() => {
     if (isPlaying) {
+      playStartedAtRef.current = Date.now()
       scheduleNext()
     } else {
       if (timerRef.current) clearTimeout(timerRef.current)
@@ -76,6 +87,23 @@ export function useRSVP(): RSVPState & RSVPControls {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [isPlaying, scheduleNext])
+
+  // 再生中は画面を消灯させない（対応ブラウザのみ、失敗しても無視）
+  useEffect(() => {
+    if (!isPlaying) return
+    let lock: { release: () => Promise<void> } | null = null
+    let cancelled = false
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> }
+    }
+    nav.wakeLock?.request('screen')
+      .then(l => { if (cancelled) l.release().catch(() => {}); else lock = l })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      lock?.release().catch(() => {})
+    }
+  }, [isPlaying])
 
   const play = useCallback(() => {
     if (indexRef.current >= chunksRef.current.length - 1) {
@@ -88,8 +116,12 @@ export function useRSVP(): RSVPState & RSVPControls {
   const pause = useCallback(() => setIsPlaying(false), [])
 
   const toggle = useCallback(() => {
-    setIsPlaying(prev => !prev)
-  }, [])
+    if (playingRef.current) {
+      setIsPlaying(false)
+    } else {
+      play()
+    }
+  }, [play])
 
   const restart = useCallback(() => {
     setIsPlaying(false)
@@ -115,6 +147,34 @@ export function useRSVP(): RSVPState & RSVPControls {
     })
   }, [])
 
+  // 前の文の頭へ戻る（見つからなければ10文節戻る）。再生状態は維持する
+  const rewind = useCallback(() => {
+    const allChunks = chunksRef.current
+    const idx = indexRef.current
+    let target = Math.max(0, idx - REWIND_FALLBACK)
+    const floor = Math.max(0, idx - REWIND_MAX_SEARCH)
+    for (let i = idx - 1; i >= floor; i--) {
+      if (/[。！？…\n][」』）)】]*$/.test(allChunks[i].trim())) {
+        target = i + 1
+        // 文頭にほぼ居る場合は、もう1文前まで戻る
+        if (idx - target <= 1 && i > floor) {
+          for (let j = i - 1; j >= floor; j--) {
+            if (/[。！？…\n][」』）)】]*$/.test(allChunks[j].trim())) {
+              target = j + 1
+              break
+            }
+            if (j === floor) target = floor
+          }
+        }
+        break
+      }
+    }
+    if (target >= idx) target = Math.max(0, idx - REWIND_FALLBACK)
+    setCurrentIndex(target)
+    indexRef.current = target
+    if (playingRef.current) scheduleNext()
+  }, [scheduleNext])
+
   const seekTo = useCallback((index: number) => {
     setIsPlaying(false)
     const clamped = Math.max(0, Math.min(index, chunksRef.current.length - 1))
@@ -125,7 +185,9 @@ export function useRSVP(): RSVPState & RSVPControls {
   const setWpm = useCallback((value: number) => {
     setWpmState(value)
     wpmRef.current = value
-  }, [])
+    // 再生中なら今の文節から新しい速度で数え直す
+    if (playingRef.current) scheduleNext()
+  }, [scheduleNext])
 
   const setChunksCallback = useCallback((newChunks: string[]) => {
     setChunks(newChunks)
@@ -146,6 +208,7 @@ export function useRSVP(): RSVPState & RSVPControls {
     restart,
     next,
     prev,
+    rewind,
     seekTo,
     setWpm,
     setChunks: setChunksCallback,

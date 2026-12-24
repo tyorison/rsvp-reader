@@ -79,11 +79,15 @@ export function splitJapaneseText(text: string, options: SplitOptions = {}): str
     const subParts = part.split(PAUSE_CHARS).filter(Boolean)
     PAUSE_CHARS.lastIndex = 0
 
-    let pendingPause = ''
     for (const sub of subParts) {
       if (PAUSE_CHARS.test(sub)) {
         PAUSE_CHARS.lastIndex = 0
-        pendingPause = sub
+        // 読点は直前の文節に付ける（次の文節の末尾に付くと間がずれる）
+        if (allChunks.length > 0) {
+          allChunks[allChunks.length - 1] += sub
+        } else {
+          allChunks.push(sub)
+        }
         continue
       }
       PAUSE_CHARS.lastIndex = 0
@@ -95,20 +99,10 @@ export function splitJapaneseText(text: string, options: SplitOptions = {}): str
         budouChunks = [sub]
       }
 
-      for (let i = 0; i < budouChunks.length; i++) {
-        const chunk = budouChunks[i]
-        const isLast = i === budouChunks.length - 1
-        const withPause = isLast ? chunk + pendingPause : chunk
-        if (isLast) pendingPause = ''
-
+      for (const chunk of budouChunks) {
         // 助詞境界優先で分割
-        const split = splitAtNaturalBoundary(withPause, maxChunkLength)
+        const split = splitAtNaturalBoundary(chunk, maxChunkLength)
         allChunks.push(...split)
-      }
-
-      if (pendingPause) {
-        if (allChunks.length > 0) allChunks[allChunks.length - 1] += pendingPause
-        pendingPause = ''
       }
     }
   }
@@ -121,6 +115,7 @@ export function splitJapaneseText(text: string, options: SplitOptions = {}): str
     const trimmed = chunk.trim()
     if (
       merged.length > 0 &&
+      !/[。！？…\n][」』）)】]*$/.test(merged[merged.length - 1]) &&
       trimmed.length < minChunkLength &&
       merged[merged.length - 1].length + trimmed.length <= maxChunkLength
     ) {
@@ -141,8 +136,30 @@ export function getOrpPosition(chunk: string): number {
   return Math.floor(len * 0.25)
 }
 
+// 句読点・段落での「間」。基本間隔への倍率（調整はここだけ）
+export const PAUSE_MULTIPLIERS = {
+  comma: 1.7, // 、，；;
+  sentence: 2.4, // 。！？…
+  paragraph: 3.4, // 段落の切れ目（改行）
+} as const
+
+export function pauseMultiplier(chunk: string): number {
+  if (/\n/.test(chunk)) return PAUSE_MULTIPLIERS.paragraph
+  // 「。」のように閉じ括弧が後ろに付く場合も文末として扱う
+  const core = chunk.trim().replace(/[」』）)】]+$/, '')
+  if (/[。！？…]$/.test(core)) return PAUSE_MULTIPLIERS.sentence
+  if (/[、,，；;：:]$/.test(core)) return PAUSE_MULTIPLIERS.comma
+  return 1
+}
+
+const AVG_CHARS_PER_WORD = 3
+
+// 1文節の表示時間（ms）。句読点の間を含む
+export function chunkIntervalMs(chunk: string, wpm: number): number {
+  const words = Math.max(chunk.trim().length, 1) / AVG_CHARS_PER_WORD
+  return ((words / wpm) * 60 * 1000) * pauseMultiplier(chunk)
+}
+
 export function estimateReadingTime(chunks: string[], wpm: number): number {
-  const totalChars = chunks.reduce((sum, c) => sum + c.trim().length, 0)
-  const words = totalChars / 3
-  return (words / wpm) * 60 * 1000
+  return chunks.reduce((sum, c) => sum + chunkIntervalMs(c, wpm), 0)
 }

@@ -1,3 +1,9 @@
+/* ============================================================
+   RSVP 速読 — 電子ペーパー風デザイン
+   紙の地に墨の文字。色は焦点文字（ORP）の朱色だけ。
+   グラデーション・発光シャドウは使わず、罫線と余白で組む。
+   ============================================================ */
+
 /* ===== Base Reset & Variables ===== */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -7,59 +13,68 @@
 
 :root {
   --font-sans: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
-  --transition: 0.18s ease;
+  --font-serif: 'Hiragino Mincho ProN', 'Hiragino Mincho Pro', 'YuMincho', 'Yu Mincho', 'Noto Serif JP', 'MS PMincho', serif;
+  --transition: 0.15s ease;
   --header-h: 52px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* 紙の粒状感（SVGノイズ）。地色の上にごく薄く重ねる */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
 }
 
-/* ===== Dark Theme ===== */
-.dark {
-  --bg: #0d0f14;
-  --bg-surface: #151821;
-  --bg-elevated: #1c2030;
-  --bg-input: #1a1e2e;
-  --border: #2a2f45;
-  --border-subtle: #1e2235;
-  --text-primary: #e8eaf6;
-  --text-secondary: #7b82a8;
-  --text-muted: #4a5070;
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-dim: rgba(99, 102, 241, 0.15);
-  --orp: #f59e0b;
-  --guide: rgba(99, 102, 241, 0.35);
-  --progress-bg: #1e2235;
-  --progress-fill: linear-gradient(90deg, #6366f1, #8b5cf6);
-  --danger: #ef4444;
-  --shadow: 0 4px 24px rgba(0,0,0,0.5);
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
-  --sheet-bg: #151821;
-}
-
-/* ===== Light Theme ===== */
+/* ===== Light Theme — 紙 ===== */
 .light {
-  --bg: #f0f2f8;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f4f5ff;
-  --bg-input: #ffffff;
-  --border: #dde0f0;
-  --border-subtle: #eef0fa;
-  --text-primary: #1a1d30;
-  --text-secondary: #5a6080;
-  --text-muted: #9099b8;
-  --accent: #4f52d4;
-  --accent-hover: #6366f1;
-  --accent-dim: rgba(79, 82, 212, 0.08);
-  --orp: #d97706;
-  --guide: rgba(79, 82, 212, 0.3);
-  --progress-bg: #e8eaf5;
-  --progress-fill: linear-gradient(90deg, #4f52d4, #7c3aed);
-  --danger: #dc2626;
-  --shadow: 0 4px 24px rgba(100,100,160,0.12);
-  --shadow-sm: 0 2px 8px rgba(100,100,160,0.08);
-  --sheet-bg: #ffffff;
+  --bg: #f3f0e8;
+  --bg-surface: #faf8f1;
+  --bg-elevated: #ebe7da;
+  --bg-input: #fbf9f3;
+  --border: #c6bfa9;
+  --border-subtle: #ddd7c6;
+  --text-primary: #1d1b16;
+  --text-secondary: #5b564a;
+  --text-muted: #8d8776;
+  --accent: #1d1b16;               /* 墨。ボタン・選択状態はすべて墨 */
+  --accent-hover: #000000;
+  --accent-dim: rgba(29, 27, 22, 0.07);
+  --on-accent: #faf8f1;            /* 墨の上に置く紙色 */
+  --orp: #b23a24;                  /* 朱色。唯一の色 */
+  --guide: #b3ab94;
+  --progress-bg: #ddd7c6;
+  --progress-fill: #1d1b16;
+  --danger: #a63a2a;
+  --shadow: none;
+  --shadow-sm: none;
+  --sheet-bg: #faf8f1;
+  --grain-opacity: 0.05;
+  --grain-blend: multiply;
+}
+
+/* ===== Dark Theme — 電子ペーパーの反転表示 ===== */
+.dark {
+  --bg: #1f1f1d;
+  --bg-surface: #262622;
+  --bg-elevated: #2f2f2b;
+  --bg-input: #262622;
+  --border: #4c4c45;
+  --border-subtle: #383832;
+  --text-primary: #e7e3d5;
+  --text-secondary: #aaa494;
+  --text-muted: #7a7565;
+  --accent: #e7e3d5;
+  --accent-hover: #ffffff;
+  --accent-dim: rgba(231, 227, 213, 0.09);
+  --on-accent: #1f1f1d;
+  --orp: #d96a4e;
+  --guide: #57544a;
+  --progress-bg: #383832;
+  --progress-fill: #e7e3d5;
+  --danger: #d96a4e;
+  --shadow: none;
+  --shadow-sm: none;
+  --sheet-bg: #262622;
+  --grain-opacity: 0.06;
+  --grain-blend: screen;
 }
 
 /* ===== Layout ===== */
@@ -72,13 +87,28 @@
   flex-direction: column;
   transition: background var(--transition), color var(--transition);
   -webkit-tap-highlight-color: transparent;
+  position: relative;
+}
+
+/* 紙の粒状感を全面に薄く重ねる（操作は透過） */
+.app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: var(--paper-grain);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  pointer-events: none;
+  z-index: 999;
 }
 
 /* ===== Header ===== */
 .app-header {
   height: var(--header-h);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg);
+  /* 印刷物の二重罫 */
+  border-bottom: 1px solid var(--text-primary);
+  box-shadow: 0 3px 0 -2px var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -93,17 +123,30 @@
 .header-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
+/* 判子のような四角いロゴ */
 .app-logo {
-  font-size: 20px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 2px;
+  color: var(--text-primary);
 }
 
 .app-title {
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.14em;
 }
 
 .header-right {
@@ -113,12 +156,13 @@
 }
 
 .header-btn {
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  border-radius: 8px;
+  border-radius: 2px;
   padding: 8px 12px;
   font-size: 13px;
+  letter-spacing: 0.06em;
   cursor: pointer;
   transition: all var(--transition);
   font-family: var(--font-sans);
@@ -127,9 +171,8 @@
 }
 
 .header-btn:hover {
-  background: var(--accent-dim);
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--text-primary);
+  border-color: var(--text-primary);
 }
 
 .header-btn.icon-btn {
@@ -147,8 +190,8 @@
 }
 
 .header-btn.active {
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
@@ -167,12 +210,21 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* 画面切り替え時の電子インク風リフレッシュ */
+@keyframes eink-refresh {
+  0%   { opacity: 0; }
+  35%  { opacity: 0.25; }
+  55%  { opacity: 0.9; }
+  100% { opacity: 1; }
+}
+
 /* ===== Input View ===== */
 .input-view {
   max-width: 640px;
   width: 100%;
   margin: 0 auto;
-  padding: 28px 16px calc(28px + var(--safe-bottom));
+  padding: 32px 16px calc(32px + var(--safe-bottom));
+  animation: eink-refresh 0.3s steps(4, end);
 }
 
 .input-view-header {
@@ -181,34 +233,33 @@
 }
 
 .input-view-header h2 {
+  font-family: var(--font-serif);
   font-size: 22px;
   font-weight: 700;
-  margin-bottom: 8px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+  color: var(--text-primary);
 }
 
 .input-view-header p {
   color: var(--text-secondary);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
 }
 
 /* ===== Text Input Component ===== */
 .text-input-wrapper {
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 2px;
   overflow: hidden;
-  box-shadow: var(--shadow);
 }
 
 .tab-bar {
   display: flex;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
+  background: transparent;
 }
 
 .tab-btn {
@@ -219,6 +270,7 @@
   color: var(--text-muted);
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0.08em;
   cursor: pointer;
   transition: all var(--transition);
   font-family: var(--font-sans);
@@ -227,8 +279,8 @@
 }
 
 .tab-btn.active {
-  color: var(--accent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text-primary);
+  box-shadow: inset 0 -2px 0 var(--text-primary);
   background: var(--bg-surface);
 }
 
@@ -247,21 +299,21 @@
   width: 100%;
   background: var(--bg-input);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 2px;
   color: var(--text-primary);
-  font-size: 15px;
-  line-height: 1.7;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.9;
+  letter-spacing: 0.03em;
   padding: 12px 14px;
   resize: vertical;
-  font-family: var(--font-sans);
   transition: border-color var(--transition);
   outline: none;
   min-height: 160px;
 }
 
 .text-textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-dim);
+  border-color: var(--text-primary);
 }
 
 .text-textarea::placeholder {
@@ -277,9 +329,10 @@
 .action-btn {
   flex: 1;
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: 2px;
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: 0.1em;
   cursor: pointer;
   transition: all var(--transition);
   font-family: var(--font-sans);
@@ -290,23 +343,21 @@
 
 .action-btn.primary {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 
 .action-btn.primary:hover:not(:disabled),
 .action-btn.primary:active:not(:disabled) {
   background: var(--accent-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
 }
 
 .action-btn.primary:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
 .action-btn.secondary {
-  background: var(--bg-elevated);
+  background: transparent;
   color: var(--text-secondary);
   border-color: var(--border);
 }
@@ -314,7 +365,7 @@
 .action-btn.secondary:hover,
 .action-btn.secondary:active {
   color: var(--text-primary);
-  border-color: var(--text-secondary);
+  border-color: var(--text-primary);
 }
 
 /* File Drop Zone */
@@ -323,8 +374,8 @@
 }
 
 .drop-zone {
-  border: 2px dashed var(--border);
-  border-radius: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 2px;
   padding: 40px 20px;
   text-align: center;
   cursor: pointer;
@@ -339,7 +390,7 @@
 }
 
 .drop-zone:active, .drop-zone.dragging {
-  border-color: var(--accent);
+  border-color: var(--text-primary);
   background: var(--accent-dim);
 }
 
@@ -352,16 +403,18 @@
   height: 44px;
   color: var(--text-muted);
   transition: color var(--transition);
+  stroke-width: 1.2;
 }
 
 .drop-zone:active .drop-icon svg,
 .drop-zone.dragging .drop-icon svg {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .drop-text {
   color: var(--text-secondary);
   font-size: 14px;
+  letter-spacing: 0.04em;
 }
 
 .supported-formats {
@@ -373,14 +426,14 @@
 }
 
 .format-badge {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: 2px;
   padding: 3px 8px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-muted);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
 
 .loading-spinner {
@@ -393,26 +446,24 @@
 }
 
 .spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--text-primary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.9s steps(12) infinite;
 }
 
 .progress-bar-wrap {
   width: 180px;
-  height: 6px;
-  background: var(--border);
-  border-radius: 3px;
+  height: 2px;
+  background: var(--progress-bg);
   overflow: hidden;
 }
 
 .progress-bar-fill {
   height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
+  background: var(--progress-fill);
   transition: width 0.3s ease;
 }
 
@@ -423,11 +474,12 @@
 .error-message {
   margin: 0 16px 16px;
   padding: 12px 14px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: 10px;
+  background: transparent;
+  border: 1px solid var(--danger);
+  border-radius: 2px;
   color: var(--danger);
   font-size: 13px;
+  line-height: 1.6;
 }
 
 /* ===== Reader View ===== */
@@ -440,12 +492,14 @@
   padding: 16px 16px calc(16px + var(--safe-bottom));
   min-height: calc(100dvh - var(--header-h));
   gap: 0;
+  animation: eink-refresh 0.3s steps(4, end);
 }
 
 .reader-title {
-  font-size: 12px;
+  font-family: var(--font-serif);
+  font-size: 13px;
   color: var(--text-muted);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   max-width: 100%;
   text-align: center;
   overflow: hidden;
@@ -457,40 +511,38 @@
 
 /* ===== Reading History ===== */
 .history-section {
-  margin-bottom: 28px;
+  margin-bottom: 32px;
 }
 
 .history-heading {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.24em;
   margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .history-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 4px;
   display: flex;
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  transition: all var(--transition);
+  transition: background var(--transition);
   touch-action: manipulation;
 }
 
 .history-card:active {
   background: var(--accent-dim);
-  border-color: var(--accent);
 }
 
 .history-card-body {
@@ -502,8 +554,10 @@
 }
 
 .history-title {
-  font-size: 14px;
+  font-family: var(--font-serif);
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -513,14 +567,13 @@
 .history-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .history-progress-text {
   font-size: 12px;
-  color: var(--accent);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .history-time {
@@ -529,17 +582,15 @@
 }
 
 .history-progress-bar {
-  height: 3px;
+  height: 2px;
   background: var(--progress-bg);
-  border-radius: 99px;
   overflow: hidden;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .history-progress-fill {
   height: 100%;
   background: var(--progress-fill);
-  border-radius: 99px;
   transition: width 0.3s ease;
 }
 
@@ -553,21 +604,24 @@
 .history-resume-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 5px 10px;
   white-space: nowrap;
 }
 
 .history-delete-btn {
   background: none;
   border: none;
-  padding: 4px;
+  padding: 6px;
   cursor: pointer;
   color: var(--text-muted);
-  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition);
+  transition: color var(--transition);
   touch-action: manipulation;
 }
 
@@ -578,17 +632,14 @@
 
 .history-delete-btn:active {
   color: var(--danger);
-  background: rgba(239, 68, 68, 0.1);
 }
 
 @media (min-width: 640px) {
   .history-card:hover {
     background: var(--accent-dim);
-    border-color: var(--accent);
   }
   .history-delete-btn:hover {
     color: var(--danger);
-    background: rgba(239, 68, 68, 0.1);
   }
 }
 
@@ -599,7 +650,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 20px;
   width: 100%;
   cursor: pointer;
   user-select: none;
@@ -609,8 +660,9 @@
 }
 
 .rsvp-context-chunk {
+  font-family: var(--font-serif);
   color: var(--text-muted);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   min-height: 1.4em;
   text-align: center;
   line-height: 1.4;
@@ -621,31 +673,35 @@
 }
 
 .rsvp-context-chunk.rsvp-prev {
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
 .rsvp-context-chunk.rsvp-next {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 
 .rsvp-focus-area {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   width: 100%;
 }
 
+/* 罫紙のような細罫。中央に小さな目印 */
 .rsvp-guide-line {
-  width: min(420px, 88vw);
-  height: 1px;
-  background: var(--guide);
+  width: min(440px, 88vw);
+  height: 7px;
+  background:
+    linear-gradient(var(--guide), var(--guide)) center / 1px 7px no-repeat,
+    linear-gradient(var(--border-subtle), var(--border-subtle)) center / 100% 1px no-repeat;
 }
 
 .rsvp-chunk {
+  font-family: var(--font-serif);
   min-height: 1.25em;
-  letter-spacing: 0.06em;
-  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-weight: 600;
   text-align: center;
   padding: 14px 24px;
   display: flex;
@@ -655,30 +711,19 @@
 }
 
 .rsvp-chunk.rsvp-playing {
-  animation: flash-in 0.12s ease-out;
+  animation: ink-in 0.09s steps(2, end);
 }
 
-@keyframes flash-in {
-  from { opacity: 0; transform: scale(0.97); }
-  to   { opacity: 1; transform: scale(1); }
+@keyframes ink-in {
+  from { opacity: 0.55; }
+  to   { opacity: 1; }
 }
 
 .rsvp-before { color: var(--text-primary); }
 
+/* 焦点文字だけ朱色。赤鉛筆の印のように */
 .rsvp-orp {
   color: var(--orp);
-  position: relative;
-}
-.rsvp-orp::after {
-  content: '';
-  position: absolute;
-  bottom: -3px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--orp);
-  border-radius: 2px;
-  opacity: 0.6;
 }
 
 .rsvp-after { color: var(--text-primary); }
@@ -699,11 +744,8 @@
 
 .gesture-hint span {
   font-size: 11px;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  padding: 3px 10px;
-  border-radius: 20px;
   white-space: nowrap;
 }
 
@@ -720,11 +762,11 @@
   max-width: 500px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   flex-shrink: 0;
 }
 
-/* Progress */
+/* Progress — 細い墨の線 */
 .progress-area {
   display: flex;
   flex-direction: column;
@@ -734,9 +776,8 @@
 /* Larger touch target via padding trick */
 .progress-bar {
   width: 100%;
-  height: 4px;
+  height: 2px;
   background: var(--progress-bg);
-  border-radius: 99px;
   cursor: pointer;
   position: relative;
   overflow: visible;
@@ -746,9 +787,8 @@
 }
 
 .progress-fill {
-  height: 4px;
+  height: 2px;
   background: var(--progress-fill);
-  border-radius: 99px;
   transition: width 0.15s ease;
   pointer-events: none;
   position: absolute;
@@ -760,11 +800,10 @@
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 16px;
-  height: 16px;
+  width: 9px;
+  height: 9px;
   background: var(--accent);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--accent-dim);
   pointer-events: none;
   transition: left 0.15s ease;
 }
@@ -775,21 +814,23 @@
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
-/* Main Buttons */
+/* Main Buttons — 印刷された記号のように */
 .buttons-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .ctrl-btn {
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  border-radius: 14px;
+  border-radius: 50%;
   width: 52px;
   height: 52px;
   display: flex;
@@ -804,13 +845,13 @@
 .ctrl-btn svg {
   width: 20px;
   height: 20px;
+  stroke-width: 1.6;
 }
 
 .ctrl-btn:active:not(:disabled) {
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   border-color: var(--accent);
-  transform: scale(0.94);
 }
 
 .ctrl-btn:disabled {
@@ -818,14 +859,14 @@
   cursor: not-allowed;
 }
 
+/* 再生ボタンは墨の円盤 */
 .play-btn {
-  width: 64px;
-  height: 64px;
+  width: 66px;
+  height: 66px;
   background: var(--accent);
-  border-color: transparent;
-  color: white;
-  border-radius: 18px;
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  border-radius: 50%;
 }
 
 .play-btn svg {
@@ -835,19 +876,8 @@
 
 .play-btn:active:not(:disabled) {
   background: var(--accent-hover);
-  color: white;
-  border-color: transparent;
-  transform: scale(0.92);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
-}
-
-.play-btn.playing {
-  animation: pulse-play 2s ease infinite;
-}
-
-@keyframes pulse-play {
-  0%, 100% { box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4); }
-  50%       { box-shadow: 0 4px 28px rgba(99, 102, 241, 0.7); }
+  color: var(--on-accent);
+  border-color: var(--accent-hover);
 }
 
 /* WPM Section */
@@ -860,17 +890,21 @@
 .wpm-presets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
 .wpm-preset-btn {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  border-radius: 10px;
   padding: 10px 4px;
   font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: all var(--transition);
   font-family: var(--font-sans);
@@ -878,14 +912,13 @@
   touch-action: manipulation;
 }
 
-.wpm-preset-btn.active {
-  background: var(--accent-dim);
-  color: var(--accent);
-  border-color: var(--accent);
+.wpm-preset-btn:last-child {
+  border-right: none;
 }
 
-.wpm-preset-btn:active {
-  transform: scale(0.95);
+.wpm-preset-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .wpm-fine {
@@ -895,10 +928,10 @@
 }
 
 .wpm-adj-btn {
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  border-radius: 10px;
+  border-radius: 50%;
   width: 44px;
   height: 44px;
   font-size: 20px;
@@ -914,10 +947,9 @@
 }
 
 .wpm-adj-btn:active {
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   border-color: var(--accent);
-  transform: scale(0.92);
 }
 
 .wpm-display {
@@ -926,11 +958,12 @@
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .wpm-value {
-  font-size: 24px;
+  font-family: var(--font-serif);
+  font-size: 26px;
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -938,6 +971,7 @@
 
 .wpm-unit {
   font-size: 11px;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
@@ -954,9 +988,8 @@
 .settings-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(24, 22, 18, 0.45);
   z-index: 200;
-  backdrop-filter: blur(2px);
   animation: fade-in 0.2s ease;
 }
 
@@ -972,15 +1005,15 @@
   right: 0;
   z-index: 201;
   background: var(--sheet-bg);
-  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--text-primary);
+  border-radius: 2px 2px 0 0;
   padding: 8px 20px calc(20px + var(--safe-bottom));
   padding-left: max(20px, var(--safe-left));
   padding-right: max(20px, var(--safe-right));
   max-height: 88dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  box-shadow: 0 -4px 32px rgba(0,0,0,0.3);
-  animation: slide-up 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: slide-up 0.25s steps(6, end);
 }
 
 @keyframes slide-up {
@@ -990,9 +1023,8 @@
 
 .settings-drag-handle {
   width: 36px;
-  height: 4px;
+  height: 3px;
   background: var(--border);
-  border-radius: 99px;
   margin: 0 auto 16px;
 }
 
@@ -1007,20 +1039,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .settings-title {
-  font-size: 14px;
+  font-family: var(--font-serif);
+  font-size: 15px;
   font-weight: 700;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  color: var(--text-primary);
+  letter-spacing: 0.2em;
 }
 
 .settings-close-btn {
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 2px;
   width: 36px;
   height: 36px;
   display: flex;
@@ -1050,6 +1084,7 @@
 
 .setting-label {
   font-size: 14px;
+  letter-spacing: 0.04em;
   color: var(--text-primary);
   display: flex;
   justify-content: space-between;
@@ -1058,9 +1093,10 @@
 }
 
 .setting-value {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--text-primary);
+  font-weight: 700;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .setting-stepper {
@@ -1077,9 +1113,9 @@
 }
 
 .stepper-btn {
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 2px;
   width: 36px;
   height: 36px;
   font-size: 18px;
@@ -1094,24 +1130,24 @@
 }
 
 .stepper-btn:active {
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
 .setting-hint {
   font-size: 11px;
   color: var(--text-muted);
-  line-height: 1.4;
+  line-height: 1.5;
   margin-top: -4px;
 }
 
-/* Toggle */
+/* Toggle — 墨と紙のスイッチ */
 .toggle-btn {
   width: 48px;
   height: 28px;
   border-radius: 99px;
-  border: none;
+  border: 1px solid var(--border);
   cursor: pointer;
   padding: 3px;
   transition: background var(--transition);
@@ -1120,39 +1156,41 @@
   touch-action: manipulation;
 }
 
-.toggle-btn.on  { background: var(--accent); }
-.toggle-btn.off { background: var(--border); }
+.toggle-btn.on  { background: var(--accent); border-color: var(--accent); }
+.toggle-btn.off { background: transparent; }
 
 .toggle-knob {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: white;
+  background: var(--text-muted);
   position: absolute;
   top: 3px;
-  transition: left var(--transition);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  transition: left var(--transition), background var(--transition);
 }
 
-.toggle-btn.on  .toggle-knob { left: 23px; }
+.toggle-btn.on  .toggle-knob { left: 23px; background: var(--on-accent); }
 .toggle-btn.off .toggle-knob { left: 3px; }
 
 /* Theme Toggle */
 .theme-toggle {
   display: flex;
-  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
 .theme-btn {
   flex: 1;
   padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elevated);
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0.08em;
   cursor: pointer;
   transition: all var(--transition);
   font-family: var(--font-sans);
@@ -1160,10 +1198,13 @@
   touch-action: manipulation;
 }
 
+.theme-btn:last-child {
+  border-right: none;
+}
+
 .theme-btn.active {
-  background: var(--accent-dim);
-  color: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Keyboard Shortcuts */
@@ -1173,10 +1214,10 @@
 }
 
 .keyboard-shortcuts h4 {
-  font-size: 12px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  color: var(--text-secondary);
+  letter-spacing: 0.16em;
   margin-bottom: 10px;
   font-weight: 700;
 }
@@ -1191,6 +1232,7 @@
   font-size: 13px;
   color: var(--text-secondary);
   vertical-align: middle;
+  border-bottom: 1px dotted var(--border-subtle);
 }
 
 .keyboard-shortcuts td:first-child {
@@ -1199,14 +1241,13 @@
 
 kbd {
   display: inline-block;
-  background: var(--bg-elevated);
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 2px;
   padding: 2px 8px;
   font-size: 12px;
   font-family: monospace;
   color: var(--text-primary);
-  box-shadow: 0 1px 0 var(--border);
 }
 
 /* ===== Desktop overrides (≥ 640px) ===== */
@@ -1235,23 +1276,20 @@ kbd {
   }
 
   .ctrl-btn:hover:not(:disabled) {
-    background: var(--accent-dim);
-    color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
     border-color: var(--accent);
-    transform: translateY(-1px);
   }
 
   .play-btn {
-    width: 60px;
-    height: 60px;
+    width: 62px;
+    height: 62px;
   }
 
   .play-btn:hover:not(:disabled) {
     background: var(--accent-hover);
-    color: white;
-    border-color: transparent;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+    color: var(--on-accent);
+    border-color: var(--accent-hover);
   }
 
   /* Desktop: show sidebar, hide bottom sheet */
@@ -1259,10 +1297,11 @@ kbd {
     display: block;
     position: static;
     border-radius: 0;
+    border-top: none;
     width: 300px;
     max-height: none;
     overflow-y: auto;
-    border-left: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border);
     box-shadow: none;
     animation: none;
     padding: 24px;
@@ -1278,22 +1317,47 @@ kbd {
   }
 
   .drop-zone:hover {
-    border-color: var(--accent);
+    border-color: var(--text-primary);
     background: var(--accent-dim);
   }
 
   .drop-zone:hover .drop-icon svg {
-    color: var(--accent);
+    color: var(--text-primary);
   }
 }
 
 /* ===== Scrollbar ===== */
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb { background: var(--border); }
 
 /* ===== Selection ===== */
 ::selection {
-  background: var(--accent-dim);
-  color: var(--text-primary);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ===== Reduced motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  .input-view,
+  .reader-view,
+  .rsvp-chunk.rsvp-playing,
+  .gesture-hint,
+  .settings-panel-wrapper,
+  .settings-backdrop {
+    animation: none;
+  }
+  .app,
+  .header-btn,
+  .tab-btn,
+  .action-btn,
+  .ctrl-btn,
+  .wpm-preset-btn,
+  .wpm-adj-btn,
+  .toggle-btn,
+  .toggle-knob,
+  .theme-btn,
+  .history-card {
+    transition: none;
+  }
 }

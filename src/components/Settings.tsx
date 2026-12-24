@@ -110,6 +110,8 @@ export function Settings({
           <tbody>
             <tr><td><kbd>Space</kbd></td><td>再生 / 一時停止</td></tr>
             <tr><td><kbd>←</kbd></td><td>前の文節</td></tr>
+            <tr><td><kbd>Shift</kbd>+<kbd>←</kbd></td><td>少し戻る（前の文の頭へ）</td></tr>
+            <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>速度を上げる / 下げる</td></tr>
             <tr><td><kbd>→</kbd></td><td>次の文節</td></tr>
             <tr><td><kbd>R</kbd></td><td>最初から</td></tr>
           </tbody>
