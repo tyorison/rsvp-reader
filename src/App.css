@@ -509,137 +509,346 @@
   flex-shrink: 0;
 }
 
-/* ===== Reading History ===== */
-.history-section {
-  margin-bottom: 32px;
+/* ===== 本棚 ===== */
+.library-error {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  border-radius: 2px;
 }
 
-.history-heading {
-  font-size: 11px;
+.shelf-section {
+  margin-bottom: 40px;
+}
+
+.shelf-header {
+  margin-bottom: 16px;
+}
+
+.shelf-heading {
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 700;
-  color: var(--text-muted);
   letter-spacing: 0.24em;
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--text-primary);
+  box-shadow: 0 3px 0 -2px var(--border);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
-.history-list {
+.shelf-count {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.shelf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.shelf-search {
+  flex: 1;
+  min-width: 140px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  padding: 8px 10px;
+  outline: none;
+}
+
+.shelf-search:focus {
+  border-color: var(--text-primary);
+}
+
+.shelf-search::placeholder {
+  color: var(--text-muted);
+}
+
+.shelf-sort {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.shelf-sort-btn {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.shelf-sort-btn:last-child {
+  border-right: none;
+}
+
+.shelf-sort-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.shelf-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 20px 0;
+  text-align: center;
+}
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 22px 16px;
+}
+
+.book-card {
   display: flex;
   flex-direction: column;
-}
-
-.history-card {
-  background: transparent;
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 14px 4px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  transition: background var(--transition);
-  touch-action: manipulation;
-}
-
-.history-card:active {
-  background: var(--accent-dim);
-}
-
-.history-card-body {
-  flex: 1;
   min-width: 0;
+}
+
+/* 表紙：紙色の地に明朝の縦書き題名。左端に背の罫 */
+.book-cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  background: var(--bg-surface);
+  background-image: var(--paper-grain);
+  border: 1px solid var(--border);
+  border-radius: 1px 3px 3px 1px;
+  cursor: pointer;
+  padding: 14px 10px 14px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: manipulation;
+  transition: border-color var(--transition), background var(--transition);
+  font-family: var(--font-serif);
+}
+
+.book-cover:active {
+  background: var(--bg-elevated);
+}
+
+.book-cover-spine {
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+
+.book-cover-title {
+  writing-mode: vertical-rl;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  color: var(--text-primary);
+  max-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.book-cover-source {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+/* 読了の朱印 */
+.book-stamp {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--orp);
+  border: 1.5px solid var(--orp);
+  border-radius: 2px;
+  padding: 5px 3px;
+  transform: rotate(-4deg);
+  opacity: 0.88;
+}
+
+.book-meta {
+  margin-top: 9px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.history-title {
-  font-family: var(--font-serif);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-meta {
+.book-meta-line {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
-.history-progress-text {
-  font-size: 12px;
+.book-status {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-primary);
+}
+
+.book-meta-detail {
+  font-size: 11px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-.history-time {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.history-progress-bar {
+.book-progress-bar {
   height: 2px;
   background: var(--progress-bg);
   overflow: hidden;
-  margin-top: 4px;
 }
 
-.history-progress-fill {
+.book-progress-fill {
   height: 100%;
   background: var(--progress-fill);
   transition: width 0.3s ease;
 }
 
-.history-card-actions {
+.book-meta-sub {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.history-resume-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 5px 10px;
-  white-space: nowrap;
-}
-
-.history-delete-btn {
+.book-menu-btn {
+  align-self: flex-start;
   background: none;
   border: none;
-  padding: 6px;
-  cursor: pointer;
+  padding: 6px 2px;
+  font-size: 11.5px;
+  font-family: var(--font-sans);
+  letter-spacing: 0.1em;
   color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color var(--transition);
+  cursor: pointer;
   touch-action: manipulation;
 }
 
-.history-delete-btn svg {
-  width: 14px;
-  height: 14px;
+.book-menu-btn:active {
+  color: var(--text-primary);
 }
 
-.history-delete-btn:active {
+.book-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.book-action-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
+  padding: 6px 9px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.book-action-btn:active {
+  color: var(--text-primary);
+  border-color: var(--text-primary);
+}
+
+.book-action-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.book-action-btn.danger {
+  border-color: var(--danger);
   color: var(--danger);
 }
 
+.book-rename {
+  margin-top: 6px;
+}
+
+.book-rename-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  padding: 7px 9px;
+  outline: none;
+}
+
+.book-rename-input:focus {
+  border-color: var(--text-primary);
+}
+
+.book-confirm {
+  margin-top: 6px;
+}
+
+.book-confirm-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 @media (min-width: 640px) {
-  .history-card:hover {
-    background: var(--accent-dim);
+  .book-cover:hover {
+    border-color: var(--text-secondary);
   }
-  .history-delete-btn:hover {
+  .book-menu-btn:hover {
+    color: var(--text-primary);
+  }
+  .book-action-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--text-primary);
+  }
+  .book-action-btn.primary:hover {
+    color: var(--on-accent);
+  }
+  .book-action-btn.danger:hover {
     color: var(--danger);
+    border-color: var(--danger);
   }
 }
 

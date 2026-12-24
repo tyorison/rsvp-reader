@@ -1,9 +1,10 @@
 import { useState, useRef, useCallback } from 'react'
 import { parseFile, getAcceptedFileTypes } from '../utils/fileParser'
 import { splitJapaneseText, SplitOptions } from '../utils/textSplitter'
+import { BookSource } from '../utils/library'
 
 interface TextInputProps {
-  onChunksReady: (chunks: string[], title?: string, raw?: string) => void
+  onChunksReady: (chunks: string[], title?: string, raw?: string, source?: BookSource) => void
   splitOptions?: SplitOptions
 }
 
@@ -20,13 +21,13 @@ export function TextInput({ onChunksReady, splitOptions }: TextInputProps) {
   const [activeTab, setActiveTab] = useState<'paste' | 'file'>('paste')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const processText = useCallback((raw: string, title?: string) => {
+  const processText = useCallback((raw: string, title?: string, source: BookSource = 'paste') => {
     const chunks = splitJapaneseText(raw, splitOptions)
     if (chunks.length === 0) {
       setError('テキストを抽出できませんでした。')
       return
     }
-    onChunksReady(chunks, title, raw)
+    onChunksReady(chunks, title, raw, source)
     setError('')
   }, [onChunksReady, splitOptions])
 
@@ -40,7 +41,12 @@ export function TextInput({ onChunksReady, splitOptions }: TextInputProps) {
         setProgressMsg(msg)
         setProgressPct(pct)
       })
-      processText(result.text, result.title)
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+      const source: BookSource =
+        ['txt', 'html', 'htm', 'md', 'pdf', 'epub', 'docx', 'rtf'].includes(ext)
+          ? (ext as BookSource)
+          : 'unknown'
+      processText(result.text, result.title, source)
     } catch (err) {
       setError(`ファイルの読み込みに失敗しました: ${err instanceof Error ? err.message : '不明なエラー'}`)
     } finally {
@@ -64,7 +70,7 @@ export function TextInput({ onChunksReady, splitOptions }: TextInputProps) {
 
   const loadSample = useCallback(() => {
     setText(SAMPLE_TEXT)
-    processText(SAMPLE_TEXT, '吾輩は猫である（夏目漱石）')
+    processText(SAMPLE_TEXT, '吾輩は猫である（夏目漱石）', 'sample')
   }, [processText])
 
   return (

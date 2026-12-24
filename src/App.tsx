@@ -2,23 +2,17 @@ import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { RSVPDisplay } from './components/RSVPDisplay'
 import { Controls } from './components/Controls'
 import { TextInput } from './components/TextInput'
+import { Bookshelf } from './components/Bookshelf'
+import {
+  Book, BookMeta, BookSource, bookId, deriveTitle, toMeta,
+  listBookMetas, getBook, putBook, deleteBook,
+  migrateLegacyHistory, isUsingFallback, LibraryQuotaError,
+} from './utils/library'
 import { Settings } from './components/Settings'
 import { useRSVP } from './hooks/useRSVP'
 import { splitJapaneseText, estimateReadingTime } from './utils/textSplitter'
 import './App.css'
 
-interface ReadingSession {
-  id: string
-  title: string
-  rawText: string
-  chunks: string[]
-  maxChunkLength: number
-  index: number
-  total: number
-  savedAt: string
-}
-
-const HISTORY_KEY = 'rsvp-history'
 const SETTINGS_KEY = 'rsvp-settings'
 
 interface SavedSettings {
@@ -33,36 +27,6 @@ function loadSettings(): Partial<SavedSettings> {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') } catch { return {} }
 }
 
-// 同じタイトルの別テキストが履歴で上書きし合わないよう、本文からIDを作る
-function sessionId(title: string, rawText: string): string {
-  let hash = 0
-  const sample = rawText.slice(0, 4000)
-  for (let i = 0; i < sample.length; i++) {
-    hash = ((hash << 5) - hash + sample.charCodeAt(i)) | 0
-  }
-  return `${title}|${rawText.length}|${hash}`
-}
-const MAX_HISTORY = 20
-const MAX_RAW_TEXT = 300_000
-
-function loadSessions(): ReadingSession[] {
-  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]') } catch { return [] }
-}
-function saveSessions(sessions: ReadingSession[]) {
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(sessions)) } catch {}
-}
-function formatTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'たった今'
-  if (m < 60) return `${m}分前`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}時間前`
-  const d = Math.floor(h / 24)
-  if (d < 7) return `${d}日前`
-  return new Date(iso).toLocaleDateString('ja-JP')
-}
-
 export default function App() {
   const [saved] = useState(loadSettings)
   const rsvp = useRSVP(saved.wpm ?? 300)
@@ -74,16 +38,67 @@ export default function App() {
   const [showContext, setShowContext] = useState(saved.showContext ?? true)
   const [showSettings, setShowSettings] = useState(false)
   const [view, setView] = useState<'reader' | 'input'>('input')
-  const [sessions, setSessions] = useState<ReadingSession[]>(loadSessions)
+  const [books, setBooks] = useState<BookMeta[]>([])
+  const [libraryError, setLibraryError] = useState('')
 
-  const titleRef = useRef(title)
-  const rawTextRef = useRef(rawText)
   const maxChunkLengthRef = useRef(maxChunkLength)
   const pendingSeekRef = useRef<number | null>(null)
+  // 読書中の本（全文つき）。進捗保存はこれを更新して書き戻す
+  const currentBookRef = useRef<Book | null>(null)
+  const indexRef = useRef(0)
+  const chunksLengthRef = useRef(0)
 
-  titleRef.current = title
-  rawTextRef.current = rawText
   maxChunkLengthRef.current = maxChunkLength
+  indexRef.current = rsvp.currentIndex
+  chunksLengthRef.current = rsvp.chunks.length
+
+  const reportLibraryError = useCallback((err: unknown) => {
+    if (err instanceof LibraryQuotaError) {
+      setLibraryError('保存容量が足りず、本棚に保存できませんでした。不要な本を削除してください。')
+    } else if (isUsingFallback()) {
+      setLibraryError('この環境では本棚を保存できません。閉じると蔵書は消えます。')
+    } else {
+      setLibraryError('本棚への保存に失敗しました。')
+    }
+  }, [])
+
+  const upsertBookMeta = useCallback((book: Book) => {
+    setBooks(prev => {
+      const meta = toMeta(book)
+      const i = prev.findIndex(b => b.id === book.id)
+      if (i === -1) return [meta, ...prev]
+      const next = [...prev]
+      next[i] = meta
+      return next
+    })
+  }, [])
+
+  const persistBook = useCallback(async (book: Book) => {
+    upsertBookMeta(book)
+    try {
+      await putBook(book)
+      if (isUsingFallback()) reportLibraryError(null)
+    } catch (err) {
+      reportLibraryError(err)
+    }
+  }, [upsertBookMeta, reportLibraryError])
+
+  // 起動時：旧・読書履歴を本棚へ移してから蔵書を読み込む
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        await migrateLegacyHistory()
+        const metas = await listBookMetas()
+        if (cancelled) return
+        setBooks(metas)
+        if (isUsingFallback()) reportLibraryError(null)
+      } catch (err) {
+        if (!cancelled) reportLibraryError(err)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [reportLibraryError])
 
   // 設定を保存して次回起動時に復元する
   useEffect(() => {
@@ -93,7 +108,7 @@ export default function App() {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) } catch {}
   }, [rsvp.wpm, fontSize, maxChunkLength, theme, showContext])
 
-  // Seek after chunks are updated (for history resume)
+  // Seek after chunks are updated (for resuming a book)
   useEffect(() => {
     if (pendingSeekRef.current !== null && rsvp.chunks.length > 0) {
       rsvp.seekTo(pendingSeekRef.current)
@@ -101,67 +116,146 @@ export default function App() {
     }
   }, [rsvp.chunks.length, rsvp])
 
-  // Save session whenever reading pauses
-  useEffect(() => {
-    if (rsvp.isPlaying) return
-    const idx = rsvp.currentIndex
-    const chunks = rsvp.chunks
-    if (!chunks.length || idx <= 0) return
+  // 現在位置を本棚へ書き戻す。最後まで読んだら読了として残す
+  const saveProgress = useCallback(() => {
+    const book = currentBookRef.current
+    if (!book) return
+    const idx = indexRef.current
+    const total = chunksLengthRef.current
+    if (total === 0) return
+    const finished = idx >= total - 1
+    const updated: Book = {
+      ...book,
+      index: idx,
+      total,
+      lastReadAt: new Date().toISOString(),
+      finishedAt: finished ? (book.finishedAt ?? new Date().toISOString()) : null,
+    }
+    currentBookRef.current = updated
+    void persistBook(updated)
+  }, [persistBook])
 
-    const t = titleRef.current || '無題'
-    const id = sessionId(t, rawTextRef.current)
-    if (idx >= chunks.length - 1) {
-      // Finished reading — remove from history
-      setSessions(prev => {
-        const updated = prev.filter(s => s.id !== id)
-        saveSessions(updated)
-        return updated
-      })
+  // 一時停止のたびに進捗を保存する
+  const wasPlayingRef = useRef(false)
+  useEffect(() => {
+    if (rsvp.isPlaying) {
+      wasPlayingRef.current = true
       return
     }
+    if (wasPlayingRef.current) {
+      wasPlayingRef.current = false
+      saveProgress()
+    }
+  }, [rsvp.isPlaying, saveProgress])
 
-    const session: ReadingSession = {
+  // 再生中も定期的に保存し、アプリが落ちても位置が残るようにする
+  useEffect(() => {
+    if (!rsvp.isPlaying) return
+    const timer = setInterval(saveProgress, 20_000)
+    return () => clearInterval(timer)
+  }, [rsvp.isPlaying, saveProgress])
+
+  const openBookInReader = useCallback((book: Book, fromStart: boolean) => {
+    currentBookRef.current = book
+    rsvp.setChunks(book.chunks)
+    setTitle(book.title)
+    setRawText(book.rawText)
+    setMaxChunkLength(book.maxChunkLength)
+    maxChunkLengthRef.current = book.maxChunkLength
+    pendingSeekRef.current = fromStart ? 0 : book.index
+    if (fromStart && book.finishedAt) {
+      // 読み直し始めたら読了の印は外す
+      const reopened = { ...book, index: 0, finishedAt: null }
+      currentBookRef.current = reopened
+      void persistBook(reopened)
+    }
+    setView('reader')
+  }, [rsvp, persistBook])
+
+  // 新しいテキストは本棚に収めてから読み始める。同じ本文があればその本を開く
+  const handleChunksReady = useCallback(async (
+    chunks: string[],
+    t?: string,
+    raw?: string,
+    source: BookSource = 'paste',
+  ) => {
+    if (raw === undefined) {
+      rsvp.setChunks(chunks)
+      if (t) setTitle(t)
+      setView('reader')
+      return
+    }
+    const id = bookId(raw)
+    let existing: Book | null = null
+    try { existing = await getBook(id) } catch (err) { reportLibraryError(err) }
+    if (existing) {
+      const updated: Book = {
+        ...existing,
+        title: t || existing.title,
+        chunks,
+        maxChunkLength: maxChunkLengthRef.current,
+        total: chunks.length,
+        totalChars: raw.length,
+      }
+      await persistBook(updated)
+      openBookInReader(updated, false)
+      return
+    }
+    const book: Book = {
       id,
-      title: t,
-      rawText: rawTextRef.current.slice(0, MAX_RAW_TEXT),
+      title: t || deriveTitle(raw),
+      rawText: raw,
       chunks,
       maxChunkLength: maxChunkLengthRef.current,
-      index: idx,
+      index: 0,
       total: chunks.length,
-      savedAt: new Date().toISOString(),
+      totalChars: raw.length,
+      source,
+      addedAt: new Date().toISOString(),
+      lastReadAt: null,
+      finishedAt: null,
     }
-    setSessions(prev => {
-      const filtered = prev.filter(s => s.id !== id)
-      const updated = [session, ...filtered].slice(0, MAX_HISTORY)
-      saveSessions(updated)
-      return updated
-    })
-  }, [rsvp.isPlaying]) // eslint-disable-line react-hooks/exhaustive-deps
+    await persistBook(book)
+    openBookInReader(book, true)
+  }, [rsvp, persistBook, openBookInReader, reportLibraryError])
 
-  const handleChunksReady = useCallback((chunks: string[], t?: string, raw?: string) => {
-    rsvp.setChunks(chunks)
-    if (t) setTitle(t)
-    if (raw !== undefined) setRawText(raw)
-    setView('reader')
-  }, [rsvp])
+  const handleOpenBook = useCallback(async (meta: BookMeta, fromStart: boolean) => {
+    let book: Book | null = null
+    try { book = await getBook(meta.id) } catch (err) { reportLibraryError(err) }
+    if (!book) {
+      setLibraryError('この本の本文が見つかりませんでした。')
+      return
+    }
+    openBookInReader(book, fromStart)
+  }, [openBookInReader, reportLibraryError])
 
-  const handleSessionResume = useCallback((session: ReadingSession) => {
-    rsvp.setChunks(session.chunks)
-    setTitle(session.title)
-    setRawText(session.rawText)
-    setMaxChunkLength(session.maxChunkLength)
-    pendingSeekRef.current = session.index
-    setView('reader')
-  }, [rsvp])
+  const handleRenameBook = useCallback(async (meta: BookMeta, newTitle: string) => {
+    let book: Book | null = null
+    try { book = await getBook(meta.id) } catch (err) { reportLibraryError(err) }
+    if (!book) return
+    const updated = { ...book, title: newTitle }
+    if (currentBookRef.current?.id === meta.id) {
+      currentBookRef.current = updated
+      setTitle(newTitle)
+    }
+    await persistBook(updated)
+  }, [persistBook, reportLibraryError])
 
-  const handleDeleteSession = useCallback((id: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setSessions(prev => {
-      const updated = prev.filter(s => s.id !== id)
-      saveSessions(updated)
-      return updated
-    })
-  }, [])
+  const handleDeleteBook = useCallback(async (meta: BookMeta) => {
+    setBooks(prev => prev.filter(b => b.id !== meta.id))
+    if (currentBookRef.current?.id === meta.id) currentBookRef.current = null
+    try {
+      await deleteBook(meta.id)
+    } catch (err) {
+      reportLibraryError(err)
+    }
+  }, [reportLibraryError])
+
+  const handleBackToShelf = useCallback(() => {
+    rsvp.pause()
+    saveProgress()
+    setView('input')
+  }, [rsvp, saveProgress])
 
   const handleDownloadText = useCallback(() => {
     if (!rawText) return
@@ -186,11 +280,23 @@ export default function App() {
         : 0
       const newChunks = splitJapaneseText(rawText, { maxChunkLength: val })
       rsvp.setChunks(newChunks)
+      const newIndex = ratio > 0 && newChunks.length > 0
+        ? Math.floor(ratio * newChunks.length)
+        : 0
       if (ratio > 0 && newChunks.length > 0) {
-        pendingSeekRef.current = Math.floor(ratio * newChunks.length)
+        pendingSeekRef.current = newIndex
+      }
+      const book = currentBookRef.current
+      if (book) {
+        const updated: Book = {
+          ...book, chunks: newChunks, maxChunkLength: val,
+          index: newIndex, total: newChunks.length,
+        }
+        currentBookRef.current = updated
+        void persistBook(updated)
       }
     }
-  }, [rawText, rsvp])
+  }, [rawText, rsvp, persistBook])
 
   const remainingMs = useMemo(
     () => estimateReadingTime(rsvp.chunks.slice(rsvp.currentIndex), rsvp.wpm),
@@ -218,8 +324,8 @@ export default function App() {
             </button>
           )}
           {view === 'reader' && (
-            <button className="header-btn" onClick={() => setView('input')}>
-              テキスト変更
+            <button className="header-btn" onClick={handleBackToShelf}>
+              本棚
             </button>
           )}
           <button
@@ -239,46 +345,19 @@ export default function App() {
         <main className="main-content">
           {view === 'input' ? (
             <div className="input-view">
-              {sessions.length > 0 && (
-                <section className="history-section">
-                  <h3 className="history-heading">読書履歴</h3>
-                  <div className="history-list">
-                    {sessions.map(s => {
-                      const pct = Math.round((s.index / s.total) * 100)
-                      return (
-                        <div key={s.id} className="history-card" onClick={() => handleSessionResume(s)}>
-                          <div className="history-card-body">
-                            <div className="history-title">{s.title}</div>
-                            <div className="history-meta">
-                              <span className="history-progress-text">{s.index + 1} / {s.total}（{pct}%）</span>
-                              <span className="history-time">{formatTime(s.savedAt)}</span>
-                            </div>
-                            <div className="history-progress-bar">
-                              <div className="history-progress-fill" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                          <div className="history-card-actions">
-                            <span className="history-resume-label">続きから</span>
-                            <button
-                              className="history-delete-btn"
-                              onClick={e => handleDeleteSession(s.id, e)}
-                              title="削除"
-                            >
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                <line x1="18" y1="6" x2="6" y2="18" />
-                                <line x1="6" y1="6" x2="18" y2="18" />
-                              </svg>
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </section>
+              {libraryError && (
+                <div className="library-error" role="alert">{libraryError}</div>
               )}
+              <Bookshelf
+                books={books}
+                wpm={rsvp.wpm}
+                onOpen={handleOpenBook}
+                onRename={handleRenameBook}
+                onDelete={handleDeleteBook}
+              />
               <div className="input-view-header">
-                <h2>テキストを選択してください</h2>
-                <p>日本語テキストを自動で最適な文節に分割して速読します</p>
+                <h2>{books.length > 0 ? '新しく読む' : 'テキストを選択してください'}</h2>
+                <p>日本語テキストを自動で最適な文節に分割して速読します。読んだ本は本棚に残ります</p>
               </div>
               <TextInput
                 onChunksReady={handleChunksReady}
